@@ -1,0 +1,24 @@
+VEU DE VINIL — Swagger personalizado v3
+
+Substitua apenas src/main/resources/META-INF/resources/swagger-filtros.js.
+Mantenha em application.properties:
+quarkus.swagger-ui.scripts=/swagger-filtros.js
+quarkus.swagger-ui.persist-authorization=false
+
+Reinicie o Quarkus (Ctrl+C, depois .\mvnw.cmd quarkus:dev).
+Abra http://localhost:8080/q/swagger-ui/ e pressione Ctrl+F5.
+
+No topo da pagina: Login administrativo / Login do cliente / Sair.
+Cada formulario chama seu endpoint REST correspondente e autoriza o esquema
+bearerAuth pela API preauthorizeApiKey do Swagger. O servidor verifica o perfil.
+Nenhuma senha ou token de refresh e exibido pelo novo formulario. O script nao
+usa armazenamento persistente. O logout limpa a autorizacao local do Swagger;
+nao revoga JWTs emitidos no Keycloak. Ao trocar de conta, a autorizacao anterior
+sera removida no envio do novo login, mesmo se a tentativa falhar.
+Os endpoints originais e o botao Authorize continuam disponiveis.
+
+Validacao: sintaxe JavaScript e testes em Chromium com DOM, Swagger e respostas
+HTTP simulados. Os testes anteriores de seletores e os novos testes de login,
+rejeicao de senha/perfil, troca de conta, cancelamento e logout passaram.
+A integracao com o Swagger e Keycloak reais ainda deve ser confirmada localmente.
+Nenhuma classe Java, configuracao de Docker ou script SQL foi alterado.

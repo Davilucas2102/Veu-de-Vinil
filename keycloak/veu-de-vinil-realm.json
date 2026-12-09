@@ -1,0 +1,103 @@
+{
+  "realm": "veu-de-vinil",
+  "enabled": true,
+  "displayName": "Véu de Vinil",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN",
+        "description": "Administrador do sistema"
+      },
+      {
+        "name": "CLIENTE",
+        "description": "Cliente do e-commerce"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "veu-de-vinil-api",
+      "name": "Veu de Vinil REST API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "veu-de-vinil-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "http://localhost:8080/*",
+        "http://localhost:8180/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8080"
+      ],
+     "defaultClientScopes": [
+    "basic",
+    "web-origins",
+    "acr",
+    "profile",
+    "roles",
+    "email"
+]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin@veudevinil.com",
+      "email": "admin@veudevinil.com",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Administrador",
+      "lastName": "Sistema",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "123456",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ],
+      "id": "2b454bed-f00f-43a4-8dda-33d2b5d4b101"
+    },
+    {
+      "username": "cliente@exemplo.com",
+      "email": "cliente@exemplo.com",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Cliente",
+      "lastName": "Teste",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "123456",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLIENTE"
+      ],
+      "id": "2b454bed-f00f-43a4-8dda-33d2b5d4b102"
+    },
+    {
+      "username": "service-account-veu-de-vinil-api",
+      "enabled": true,
+      "serviceAccountClientId": "veu-de-vinil-api",
+      "clientRoles": {
+  "realm-management": [
+    "manage-users",
+    "view-users",
+    "query-users",
+    "view-realm"
+  ]
+}
+    }
+  ]
+}
