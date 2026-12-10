@@ -1,0 +1,118 @@
+classDiagram
+direction TB
+class Cantor {
+  -String nome
+  -TipoArtista tipo
+  -String pais
+}
+class Cliente {
+  -String cpf
+  -String telefone
+  -LocalDate dataNascimento
+  -Boolean cadastroCompleto
+}
+class DefaultEntity {
+  <<MappedSuperclass>>
+  -Long id
+  -LocalDateTime dataCriacao
+  -LocalDateTime dataAtualizacao
+  -long version
+  +gerarDataCriacao()
+  +gerarDataAtualizacao()
+  +verificarVersion(Long)
+}
+class Endereco {
+  -String cep
+  -String logradouro
+  -String numero
+  -String complemento
+  -String bairro
+  -String cidade
+  -String estado
+  -Boolean principal
+}
+class EstiloMusical {
+  -String nome
+  -String descricao
+}
+class InformacaoFisicaVinil {
+  <<Embeddable>>
+  -Boolean albumDuplo
+  -CorDisco corDisco
+  -Boolean possuiEncarte
+  -Boolean possuiPoster
+  -String gramatura
+  -String tamanho
+}
+class ItemPedido {
+  -Integer quantidade
+  -BigDecimal precoUnitario
+  -BigDecimal subtotal
+}
+class Musica {
+  -String titulo
+  -Integer faixa
+  -Integer duracao
+}
+class Pedido {
+  -LocalDateTime dataPedido
+  -BigDecimal valorTotal
+  -StatusPedido status
+  -FormaPagamento formaPagamento
+  +adicionarItem(ItemPedido)
+}
+class TokenRecuperacaoSenha {
+  -String token
+  -String estadoConta
+  -LocalDateTime expiraEm
+  -Boolean utilizado
+}
+class Usuario {
+  -String nome
+  -String email
+  -String senha
+  -String cargo
+  -Perfil perfil
+  -Boolean ativo
+  -String keycloakId
+}
+class VersaoEspecialVinil {
+  -String tipoEdicao
+  -String itemExtra
+}
+class Vinil {
+  -String titulo
+  -Integer anoLancamento
+  -BigDecimal preco
+  -String descricao
+  -String codigoBarras
+  -Integer estoque
+  -StatusVinil status
+  +getIdVinilBase(): Long
+  +adicionarMusica(Musica)
+}
+DefaultEntity <|-- Cantor
+DefaultEntity <|-- Cliente
+DefaultEntity <|-- Endereco
+DefaultEntity <|-- EstiloMusical
+DefaultEntity <|-- ItemPedido
+DefaultEntity <|-- Musica
+DefaultEntity <|-- Pedido
+DefaultEntity <|-- TokenRecuperacaoSenha
+DefaultEntity <|-- Usuario
+Vinil <|-- VersaoEspecialVinil
+DefaultEntity <|-- Vinil
+Vinil "0..*" -- "1" EstiloMusical : estiloMusical
+Vinil "0..*" -- "1" Usuario : cadastrado por
+Vinil "0..*" -- "0..*" Cantor : cantores
+Vinil "1" *-- "0..*" Musica : musicas
+Vinil "1" *-- "1" InformacaoFisicaVinil : informacaoFisica
+VersaoEspecialVinil "0..*" -- "0..1" Vinil : vinilBase
+Cliente "0..1" -- "1" Usuario : usuario
+Cliente "1" *-- "0..*" Endereco : enderecos
+Cliente "0..*" -- "0..*" Vinil : listaDesejos
+Pedido "0..*" -- "1" Cliente : cliente
+Pedido "0..*" -- "1" Endereco : enderecoEntrega
+Pedido "1" *-- "0..*" ItemPedido : itens
+ItemPedido "0..*" -- "1" Vinil : vinil
+TokenRecuperacaoSenha "0..*" -- "1" Usuario : usuario
