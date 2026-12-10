@@ -21,7 +21,7 @@ Cada edição de um álbum possui identificação, preço, estoque e caracterís
 | Hibernate Validator | Validação de dados |
 | OpenAPI e Swagger UI | Documentação e interação com a API |
 | JBoss Logging | Registro de operações e diagnóstico |
-| Mailpit | Captura de e-mails no ambiente local |
+| Quarkus Mailer, Mailpit e SMTP do Gmail | Envio de e-mails, captura local e entrega externa opcional |
 | JUnit 5 e Mockito | Testes unitários |
 | Maven Wrapper e Docker Compose | Build e configuração do ambiente |
 
@@ -167,6 +167,44 @@ docker compose down
 
 Os volumes persistentes não devem ser removidos sem backup. A importação do realm ocorre na inicialização de um ambiente novo; alterações no arquivo de configuração não substituem automaticamente um realm já existente.
 
+### Envio de e-mails por SMTP (opcional)
+
+O modo padrão utiliza o Mailpit para capturar mensagens localmente, sem enviá-las a destinatários externos. A aplicação também permite utilizar um servidor SMTP real, como o Gmail, por meio das configurações do Quarkus Mailer, sem alterações no código Java.
+
+Para utilizar o Gmail, é necessário habilitar a verificação em duas etapas na conta remetente e gerar uma [senha de aplicativo](https://myaccount.google.com/apppasswords).
+
+No PowerShell, a partir da raiz do projeto:
+
+```powershell
+$gmail = Read-Host "Gmail do remetente"
+$senha = Read-Host "Senha de aplicativo" -AsSecureString
+
+$env:QUARKUS_MAILER_FROM = $gmail
+$env:QUARKUS_MAILER_USERNAME = $gmail
+$env:QUARKUS_MAILER_PASSWORD = [System.Net.NetworkCredential]::new("", $senha).Password.Replace(" ", "")
+$env:QUARKUS_MAILER_HOST = "smtp.gmail.com"
+$env:QUARKUS_MAILER_PORT = "587"
+$env:QUARKUS_MAILER_TLS = "false"
+$env:QUARKUS_MAILER_START_TLS = "REQUIRED"
+$env:QUARKUS_MAILER_AUTH_METHODS = "LOGIN PLAIN"
+$env:QUARKUS_MAILER_MOCK = "false"
+
+docker compose up -d db keycloak
+.\mvnw.cmd quarkus:dev
+```
+
+As variáveis são temporárias e devem ser definidas no mesmo terminal que inicia a API pelo Maven Wrapper. Nesse modo, o Mailpit não é necessário. Ao encerrar o terminal, as configurações temporárias deixam de ser aplicadas e uma nova execução sem essas variáveis utiliza o SMTP local padrão.
+
+A senha de aplicativo é uma credencial exclusiva para autenticação SMTP. Não deve ser registrada no código-fonte, no README, em logs ou no repositório Git.
+
+### Fluxo de recuperação de senha
+
+1. `POST /auth/esqueci-senha`: recebe o e-mail cadastrado e retorna HTTP `202` com mensagem genérica.
+2. O Quarkus gera o código temporário e envia a mensagem ao endereço cadastrado pelo servidor SMTP configurado.
+3. `POST /auth/redefinir-senha`: recebe o código e a nova senha, valida a solicitação e atualiza as credenciais no Keycloak e no banco local. Retorna HTTP `204` em caso de sucesso.
+
+O fluxo foi validado manualmente com o SMTP do Gmail, incluindo recebimento da mensagem em uma caixa de entrada real e redefinição da senha. O HTTP `202` por si só não comprova a entrega da mensagem, pois a resposta é intencionalmente genérica.
+
 ## Referência da API
 
 A documentação completa dos contratos, parâmetros e esquemas de requisição está disponível no Swagger UI.
@@ -268,7 +306,7 @@ O pedido é iniciado com status `AGUARDANDO_PAGAMENTO`. O histórico preserva o 
 
 CPF e e-mail possuem validação e controle de duplicidade. O primeiro endereço cadastrado é definido como principal. A atualização dos dados pessoais e das credenciais mantém o vínculo com o Keycloak.
 
-A recuperação de senha utiliza código aleatório de uso único, armazenado como hash SHA-256, com validade de 15 minutos. A solicitação retorna mensagem genérica para reduzir a exposição da existência de contas. No ambiente local, as mensagens são capturadas pelo Mailpit.
+A recuperação de senha utiliza código aleatório de uso único, armazenado como hash SHA-256, com validade de 15 minutos. A solicitação retorna mensagem genérica para reduzir a exposição da existência de contas. Por padrão, as mensagens são capturadas pelo Mailpit; opcionalmente, podem ser entregues a caixas de entrada reais por SMTP autenticado com STARTTLS. O envio é realizado pelo Quarkus, enquanto o Keycloak participa da atualização das credenciais.
 
 ### Auditoria, logging e tratamento de erros
 
@@ -306,12 +344,12 @@ Linux ou macOS:
 
 Para compilar, executar os testes e gerar o pacote da aplicação, utilize `.\mvnw.cmd clean package` no PowerShell ou `./mvnw clean package` no Linux/macOS.
 
-A validação integrada da autenticação, persistência e envio de e-mails pode ser realizada pelo Swagger UI com PostgreSQL, Keycloak e Mailpit ativos. Os testes unitários não substituem a verificação dessas integrações.
+A validação integrada da autenticação, persistência e envio de e-mails pode ser realizada pelo Swagger UI com PostgreSQL, Keycloak e o servidor SMTP configurado (Mailpit ou Gmail). Os testes unitários não substituem a verificação dessas integrações.
 
 ## Escopo e limitações
 
 O projeto foi desenvolvido para fins acadêmicos, com foco no backend. O Swagger UI disponibiliza a interface de documentação e interação com a API; não há uma aplicação frontend independente.
 
-Não há integração com gateway de pagamentos, envio de e-mails externos pelo Mailpit, verificação de titularidade de e-mail ou revogação explícita de todos os JWTs previamente emitidos após alteração de senha.
+Não há integração com gateway de pagamentos, verificação de titularidade de e-mail no cadastro ou revogação explícita de todos os JWTs previamente emitidos após alteração de senha. O Mailpit captura mensagens localmente; a entrega externa exige configuração SMTP e credenciais válidas.
 
 As operações envolvendo PostgreSQL e Keycloak não constituem uma transação distribuída. Falhas entre os dois serviços podem exigir reconciliação administrativa. O ambiente local utiliza credenciais de demonstração e configuração de atualização automática do esquema, não destinadas a produção.
