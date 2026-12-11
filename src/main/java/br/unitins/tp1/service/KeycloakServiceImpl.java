@@ -46,7 +46,7 @@ public class KeycloakServiceImpl implements KeycloakService {
     ObjectMapper objectMapper;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
+            .connectTimeout(Duration.ofSeconds(30))
             .build();
 
     @Override
@@ -185,7 +185,7 @@ public class KeycloakServiceImpl implements KeycloakService {
             return;
         }
         String adminToken = obterServiceAccountToken();
-        HttpRequest req = HttpRequest.newBuilder().timeout(Duration.ofSeconds(15))
+        HttpRequest req = HttpRequest.newBuilder().timeout(Duration.ofSeconds(60))
                 .uri(URI.create(adminUsersUrl() + "/" + keycloakId))
                 .header("Authorization", "Bearer " + adminToken)
                 .DELETE()
@@ -200,7 +200,7 @@ public class KeycloakServiceImpl implements KeycloakService {
     public String buscarIdPorEmail(String email) {
         String adminToken = obterServiceAccountToken();
         String url = adminUsersUrl() + "?email=" + URLEncoder.encode(email, StandardCharsets.UTF_8) + "&exact=true";
-        HttpRequest req = HttpRequest.newBuilder().timeout(Duration.ofSeconds(15))
+        HttpRequest req = HttpRequest.newBuilder().timeout(Duration.ofSeconds(60))
                 .uri(URI.create(url))
                 .header("Authorization", "Bearer " + adminToken)
                 .GET()
@@ -228,7 +228,7 @@ public class KeycloakServiceImpl implements KeycloakService {
         }
         String token = obterServiceAccountToken();
         String url = adminUsersUrl() + "/" + keycloakId + "/role-mappings/realm";
-        HttpResponse<String> resp = executar(HttpRequest.newBuilder().timeout(Duration.ofSeconds(15))
+        HttpResponse<String> resp = executar(HttpRequest.newBuilder().timeout(Duration.ofSeconds(60))
                 .uri(URI.create(url)).header("Authorization", "Bearer " + token).GET().build());
         if (resp.statusCode() != 200) throw new ServiceUnavailableException("Falha ao consultar perfis.");
         try {
@@ -252,7 +252,7 @@ public class KeycloakServiceImpl implements KeycloakService {
 
     private void atribuirRole(String keycloakId, String roleName, String adminToken) {
         String roleUrl = serverUrl + "/admin/realms/" + realm + "/roles/" + roleName;
-        HttpRequest getRole = HttpRequest.newBuilder().timeout(Duration.ofSeconds(15))
+        HttpRequest getRole = HttpRequest.newBuilder().timeout(Duration.ofSeconds(60))
                 .uri(URI.create(roleUrl))
                 .header("Authorization", "Bearer " + adminToken)
                 .GET()
@@ -309,7 +309,7 @@ public class KeycloakServiceImpl implements KeycloakService {
     }
 
     private HttpResponse<String> enviarForm(String url, String body) {
-        HttpRequest req = HttpRequest.newBuilder().timeout(Duration.ofSeconds(15))
+        HttpRequest req = HttpRequest.newBuilder().timeout(Duration.ofSeconds(60))
                 .uri(URI.create(url))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -320,7 +320,7 @@ public class KeycloakServiceImpl implements KeycloakService {
     private HttpResponse<String> enviarJson(String method, String url, Object payload, String bearerToken) {
         try {
             String json = objectMapper.writeValueAsString(payload);
-            HttpRequest.Builder builder = HttpRequest.newBuilder().timeout(Duration.ofSeconds(15))
+            HttpRequest.Builder builder = HttpRequest.newBuilder().timeout(Duration.ofSeconds(60))
                     .uri(URI.create(url))
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + bearerToken);
@@ -333,13 +333,36 @@ public class KeycloakServiceImpl implements KeycloakService {
     }
 
     private HttpResponse<String> executar(HttpRequest req) {
+        long inicio = System.nanoTime();
+
         try {
-            return httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> resposta =
+                httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+
+            long tempo = (System.nanoTime() - inicio) / 1000000;
+
+            LOG.debugf("Keycloak: %s -> HTTP %d em %d ms",
+                req.method(), resposta.statusCode(), tempo);
+
+            if (resposta.statusCode() >= 500) {
+                LOG.warnf("Keycloak retornou HTTP %d",
+                    resposta.statusCode());
+            }
+
+            return resposta;
+
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ServiceUnavailableException("Comunicacao com o Keycloak interrompida.");
+            LOG.warn("Comunicacao com o Keycloak interrompida.");
+            throw new ServiceUnavailableException(
+                "Comunicacao com o Keycloak interrompida.");
+
         } catch (IOException e) {
-            throw new ServiceUnavailableException("Keycloak indisponivel no momento.");
+            LOG.warnf("Falha de comunicacao com Keycloak: %s",
+                e.getClass().getSimpleName());
+
+            throw new ServiceUnavailableException(
+                "Keycloak indisponivel no momento.");
         }
     }
 

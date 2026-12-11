@@ -353,3 +353,80 @@ O projeto foi desenvolvido para fins acadêmicos, com foco no backend. O Swagger
 Não há integração com gateway de pagamentos, verificação de titularidade de e-mail no cadastro ou revogação explícita de todos os JWTs previamente emitidos após alteração de senha. O Mailpit captura mensagens localmente; a entrega externa exige configuração SMTP e credenciais válidas.
 
 As operações envolvendo PostgreSQL e Keycloak não constituem uma transação distribuída. Falhas entre os dois serviços podem exigir reconciliação administrativa. O ambiente local utiliza credenciais de demonstração e configuração de atualização automática do esquema, não destinadas a produção.
+
+
+## Solução de problemas
+
+### Inicialização do Keycloak
+
+Antes de utilizar as funcionalidades de autenticação e cadastro,
+confirme que o Keycloak terminou sua inicialização.
+
+```powershell
+docker logs veudevinil-keycloak --tail 50
+```
+
+Verifique a disponibilidade do realm:
+
+```powershell
+(Invoke-RestMethod "http://localhost:8180/realms/veu-de-vinil/.well-known/openid-configuration").issuer
+```
+
+### Erro HTTP 503 ou timeout
+
+Em computadores com recursos limitados, a comunicação com
+o Keycloak pode apresentar lentidão.
+
+O cliente HTTP utiliza timeout de conexão de 30 segundos
+e timeout de requisição de 60 segundos. O login personalizado
+do Swagger possui limite de 90 segundos.
+
+Caso o problema persista, verifique os logs e a disponibilidade
+dos containers.
+
+```powershell
+docker ps -a
+docker stats --no-stream
+docker logs veudevinil-keycloak --tail 100
+```
+
+### Catálogo inicial vazio
+
+Caso as tabelas tenham sido criadas, mas os dados iniciais
+não tenham sido carregados, verifique o conteúdo do banco:
+
+```powershell
+docker exec veudevinil-db psql -U topicos1 -d topicos1db -c "SELECT COUNT(*) FROM vinil;"
+```
+
+Se a carga inicial estiver ausente, faça um backup:
+
+```powershell
+docker exec veudevinil-db pg_dump -U topicos1 -d topicos1db -Fc -f /tmp/backup.dump
+docker cp veudevinil-db:/tmp/backup.dump ./backup-veudevinil.dump
+```
+
+Após conferir o arquivo import.sql e a correspondência das
+contas de demonstração com o realm do Keycloak, execute:
+
+```powershell
+docker cp ./src/main/resources/import.sql veudevinil-db:/tmp/import.sql
+docker exec veudevinil-db psql -U topicos1 -d topicos1db -v ON_ERROR_STOP=1 --single-transaction -f /tmp/import.sql
+```
+
+O procedimento não exige a remoção dos volumes.
+Não execute docker compose down -v sem um backup.
+Não inclua o arquivo de backup no repositório.
+
+### Execução em computadores com pouca memória
+
+Opcionalmente, no PowerShell, limite os recursos utilizados
+pelas JVMs iniciadas pelo Maven Wrapper:
+
+```powershell
+$env:JDK_JAVA_OPTIONS = "-Xmx512m -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2"
+.\mvnw.cmd quarkus:dev
+```
+
+Essa configuração é opcional e deve ser ajustada conforme
+os recursos disponíveis no computador.

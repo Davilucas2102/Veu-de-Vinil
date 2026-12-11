@@ -400,7 +400,7 @@
     const payload=JSON.stringify({email:email.value.trim(),senha:senha.value});
     senha.value=''; erro.textContent=''; entrar.disabled=true;
     const ctrl=new AbortController(); pedido=ctrl; sessao=null;
-    const timeout=setTimeout(()=>ctrl.abort(),20000);
+    const timeout=setTimeout(()=>ctrl.abort(),90000);
     atualizar();
     try {
       // Ao trocar de conta, não mantém permissões da conta anterior.
